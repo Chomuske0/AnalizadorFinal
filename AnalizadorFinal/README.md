@@ -13,19 +13,19 @@
 
 ---
 
-# ANALIZADOR LÉXICO, SINTÁCTICO, SEMÁNTICO, ÁRBOLES DE EXPRESIONES Y CÓDIGO INTERMEDIO PARA ENSAMBLADOR 8086
+# ANALIZADOR LÉXICO, SINTÁCTICO, SEMÁNTICO, ÁRBOLES DE EXPRESIONES, CÓDIGO INTERMEDIO Y OPTIMIZACIÓN PARA ENSAMBLADOR 8086
 
 ## Descripción
 
-El proyecto consiste en desarrollar un analizador de código ensamblador 8086 utilizando Java. El programa recibe como entrada un bloque de código y realiza cuatro etapas de análisis: léxico, sintáctico, semántico y generación de código intermedio.
+El proyecto consiste en desarrollar un analizador y optimizador de código ensamblador 8086 utilizando Java. El programa recibe como entrada un bloque de código y ejecuta las etapas de análisis léxico, sintáctico y semántico, construcción del Árbol de Expresiones (AST), generación de código intermedio, cálculo de métricas de costo y optimización local por bloques básicos.
 
-El análisis léxico identifica los elementos que forman el código y los convierte en tokens. El análisis sintáctico verifica que los tokens estén organizados de acuerdo con la estructura del lenguaje ensamblador 8086. El análisis semántico comprueba que el código tenga sentido, verificando aspectos como variables declaradas, compatibilidad de tamaños, segmentos y destinos de saltos. Adicionalmente, se construye un Árbol de Expresiones (AST) que representa de forma jerárquica la estructura de las instrucciones. Finalmente, se genera código intermedio en forma de cuádruplos (operador, argumento 1, argumento 2, resultado) y su representación equivalente en código de tres direcciones.
+El análisis léxico identifica los elementos que forman el código y los convierte en tokens. El análisis sintáctico verifica que los tokens estén organizados de acuerdo con la estructura del lenguaje ensamblador 8086. El análisis semántico comprueba que el código tenga sentido, verificando aspectos como variables declaradas, compatibilidad de tamaños, segmentos y destinos de saltos. A partir de los tokens válidos se construye un Árbol de Expresiones (AST) que representa jerárquicamente las instrucciones. Posteriormente se genera código intermedio en forma de cuádruplos y código de tres direcciones, se calculan métricas de costo y ciclos estimados 8086, y finalmente se aplica optimización local por bloques básicos.
 
-Los resultados de los análisis se muestran mediante una interfaz gráfica, permitiendo consultar los tokens reconocidos, los errores encontrados, el árbol generado y los cuádruplos del código intermedio.
+Los resultados de todas las fases se muestran mediante una interfaz gráfica organizada en 7 pestañas.
 
 ## Objetivo
 
-Desarrollar un analizador de código ensamblador 8086 en Java capaz de realizar análisis léxico, sintáctico y semántico, con el propósito de identificar tokens, detectar errores en la estructura del código, comprobar que las instrucciones sean semánticamente válidas, construir su respectivo árbol de expresiones y generar código intermedio en forma de cuádruplos.
+Desarrollar un analizador de código ensamblador 8086 en Java capaz de realizar análisis léxico, sintáctico y semántico, construir su árbol de expresiones, generar código intermedio en forma de cuádruplos, calcular métricas de costo y aplicar optimización local por bloques básicos.
 
 ## Objetivos específicos
 
@@ -39,13 +39,15 @@ Desarrollar un analizador de código ensamblador 8086 en Java capaz de realizar 
 - Detectar errores semánticos.
 - Construir un Árbol de Expresiones (AST) para representar jerárquicamente las operaciones y sus operandos.
 - Generar código intermedio en forma de cuádruplos y código de tres direcciones a partir del AST.
+- Calcular métricas de costo relativo y ciclos estimados 8086 del código intermedio generado.
+- Aplicar optimización local por bloques básicos (propagación de constantes, plegado de constantes, eliminación de código muerto y eliminación de operaciones redundantes).
 - Mostrar los resultados mediante una interfaz gráfica.
 
 ## Tecnología utilizada
 
-**Java:** fue la única tecnología utilizada para desarrollar el proyecto. Se utilizó para implementar la lógica de los analizadores, la construcción del árbol y la interfaz gráfica.
+**Java:** fue la única tecnología utilizada para desarrollar el proyecto. Se utilizó para implementar la lógica de los analizadores, la construcción del árbol, el generador de código intermedio, el optimizador local y la interfaz gráfica.
 
-Para la interfaz gráfica se utilizaron componentes de **Java Swing**, como `JFrame`, `JTextArea`, `JButton`, `JTable`, `JTabbedPane` y `JOptionPane`.
+Para la interfaz gráfica se utilizaron componentes de **Java Swing**, como `JFrame`, `JTextArea`, `JButton`, `JTable`, `JTabbedPane`, `JSplitPane` y `JOptionPane`.
 
 ## Funcionamiento del proyecto
 
@@ -56,9 +58,11 @@ El proceso de análisis sigue el siguiente flujo:
 3. Generación de tokens.
 4. Analizador sintáctico.
 5. Analizador semántico.
-6. Construcción del Árbol de Expresiones.
+6. Construcción del Árbol de Expresiones (AST).
 7. Generación de Código Intermedio (Cuádruplos y Código de 3 Direcciones).
-8. Visualización de resultados en pestañas.
+8. Cálculo de Métricas de Costo (antes de optimizar).
+9. Optimización Local por Bloques Básicos.
+10. Visualización de resultados en 7 pestañas.
 
 ## Ejemplos de prueba
 
@@ -152,7 +156,7 @@ Este código permite comprobar variables declaradas, segmentos, etiquetas, instr
 
 ## Árbol de Expresiones (AST)
 
-Como resultado final de los análisis, el programa genera un Árbol de Sintaxis Abstracta en formato de texto. Esto permite comprobar que el analizador comprende la jerarquía de las instrucciones siguiendo la regla de **operador-operando** (la instrucción o declaración actúa como nodo padre, y los registros o valores como nodos hijos).
+Como resultado del análisis estructural, el programa genera un Árbol de Sintaxis Abstracta en formato de texto. Esto permite comprobar que el analizador comprende la jerarquía de las instrucciones siguiendo la regla de **operador-operando** (la instrucción o declaración actúa como nodo padre, y los registros o valores como nodos hijos).
 
 **Ejemplo de generación:**
 Código original:
@@ -164,12 +168,12 @@ ADD AX, 10
 Árbol generado:
 ```text
 PROGRAMA
-├── MOV (INSTRUCCION)
-│   ├── AX (REGISTRO)
-│   └── DATOS (IDENTIFICADOR)
-└── ADD (INSTRUCCION)
-    ├── AX (REGISTRO)
-    └── 10 (NUMERO DEC)
+├── MOV
+│   ├── AX
+│   └── DATOS
+└── ADD
+    ├── AX
+    └── 10
 ```
 
 ## Tokens principales
@@ -196,11 +200,15 @@ Durante el análisis léxico se pueden reconocer diferentes tipos de elementos:
 
 **Árbol de Expresiones:** organiza los elementos jerárquicamente para representar las acciones y los valores sobre los que operan.
 
-**Código Intermedio:** traduce el árbol de expresiones a una representación simplificada (cuádruplos y código de tres direcciones) que sirve como paso previo a la generación de código máquina.
+**Código Intermedio:** traduce el árbol de expresiones a una representación simplificada en forma de cuádruplos y código de tres direcciones.
+
+**Métricas de Costo:** analiza el código intermedio generado antes de optimizar para contar instrucciones, operandos, costo relativo total y ciclos estimados de reloj del procesador 8086.
+
+**Optimización Local:** divide el código intermedio en bloques básicos y reduce instrucciones redundantes o innecesarias conservando el comportamiento del programa.
 
 ## Código Intermedio (Cuádruplos)
 
-El programa genera código intermedio de tres direcciones a partir del Árbol de Expresiones (AST). Cada instrucción del ensamblador se traduce a uno o más **cuádruplos** con el formato: `(Operador, Argumento 1, Argumento 2, Resultado)`.
+Cuando el programa es sintáctica y semánticamente correcto, el generador (`GeneradorCodigoIntermedio`) recorre el Árbol de Expresiones (AST) y produce código de tres direcciones en forma de **cuádruplos**: `(Operador, Arg 1, Arg 2, Resultado)`. En la interfaz gráfica se muestran 6 columnas: `No.`, `Linea`, `Operador`, `Arg 1`, `Arg 2` y `Resultado`.
 
 ### Reglas de traducción
 
@@ -212,11 +220,11 @@ El programa genera código intermedio de tres direcciones a partir del Árbol de
 | `INC AX` | `(+, AX, 1, AX)` | `AX = AX + 1` |
 | `DEC BX` | `(-, BX, 1, BX)` | `BX = BX - 1` |
 | `MUL BX` | `(*, AX, BX, AX)` | `AX = AX * BX` |
-| `DIV BX` | `(/, AX, BX, AX)` | `AX = AX / BX` |
+| `DIV BX` | `(%, AX, BX, DX)` y `(/, AX, BX, AX)` | `DX = AX % BX` / `AX = AX / BX` |
 | `CMP AX, 5` | `(cmp, AX, 5, _)` | `cmp AX, 5` |
 | `JZ FIN` | `(if==, AX, 5, FIN)` | `if AX == 5 goto FIN` |
 | `JMP INICIO` | `(goto, _, _, INICIO)` | `goto INICIO` |
-| `LOOP CICLO` | `(-, CX, 1, CX)` + `(if!=, CX, 0, CICLO)` | `CX = CX - 1` / `if CX != 0 goto CICLO` |
+| `LOOP CICLO` | `(-, CX, 1, CX)` y `(if!=, CX, 0, CICLO)` | `CX = CX - 1` / `if CX != 0 goto CICLO` |
 | `HLT` | `(halt, _, _, _)` | `halt` |
 
 ### Ejemplo de generación
@@ -236,8 +244,8 @@ HLT
 
 Cuádruplos generados:
 
-| Línea | Operador | Arg 1 | Arg 2 | Resultado |
-|:-----:|----------|-------|-------|-----------|
+| No. | Operador | Arg 1 | Arg 2 | Resultado |
+|:---:|----------|-------|-------|-----------|
 | 1 | `=` | DATOS | _ | AX |
 | 2 | `=` | AX | _ | DS |
 | 3 | `=` | VAR1 | _ | BX |
@@ -261,6 +269,35 @@ FIN:
     halt
 ```
 
+## Métricas de Costo
+
+La clase `MetricasCosto` evalúa los cuádruplos generados **antes de optimizar** para medir el costo computacional del programa. Identifica variables, registros, temporales (`T1`, `T2`, ...) y constantes distintas, además de contabilizar cada tipo de instrucción con los siguientes pesos:
+
+| Tipo de instrucción | Costo relativo | Ciclos estimados 8086 |
+|---------------------|:--------------:|:---------------------:|
+| Asignación (`MOV`, `=`) | 1 | 2 |
+| Suma (`ADD`, `INC`, `+`) | 2 | 3 |
+| Resta (`SUB`, `DEC`, `-`) | 2 | 3 |
+| Multiplicación (`MUL`, `IMUL`, `*`) | 5 | 118 |
+| División (`DIV`, `IDIV`, `/`) | 10 | 144 |
+| Salto (`JMP`, `GOTO`, `Jxx`, `if...`) | 3 | 15 |
+| Etiqueta (`label`) | 0 | 0 |
+| Otra instrucción | 1 | 2 |
+
+## Optimización Local por Bloques Básicos
+
+La clase `OptimizadorLocal` divide la lista de cuádruplos en **bloques básicos** (iniciando un nuevo bloque al encontrar una etiqueta y terminándolo al encontrar un salto) y ejecuta hasta 10 pasadas iterativas por bloque aplicando cuatro técnicas de optimización local:
+
+1. **Propagación de constantes:** sustituye variables/registros cuyo valor constante o copia es conocido dentro del bloque.
+2. **Plegado de constantes:** evalúa en tiempo de compilación operaciones aritméticas entre dos constantes numéricas (decimales o hexadecimales).
+3. **Eliminación de código muerto:** recorre el bloque de atrás hacia adelante y descarta asignaciones a sí mismas (`x = x`) e instrucciones cuyo resultado no es leído posteriormente ni corresponde a la salida del bloque.
+4. **Eliminación de operaciones redundantes:**
+   - Identidades algebraicas (`x + 0`, `x - 0`, `x - x = 0`, `x * 1`, `x * 0 = 0`, `x / 1`).
+   - Reducción de fuerza (`x * 2` → `x + x`).
+   - Eliminación de subexpresiones comunes reutilizando cálculos previos disponibles en el bloque.
+
+En la pestaña **Optimizacion Local** se muestra la tabla de cuádruplos optimizados junto con el reporte detallado por bloque (instrucciones antes/después, costo antes/después y técnicas aplicadas).
+
 ## Conclusión
 
-El proyecto permite aplicar las etapas del proceso de análisis de un lenguaje sobre código ensamblador 8086. La combinación del análisis léxico, sintáctico, semántico, la construcción del árbol de expresiones y la generación de código intermedio en forma de cuádruplos permite detectar diferentes tipos de errores, estructurar el código y traducirlo a una representación intermedia antes de considerar que un programa es totalmente válido.
+El proyecto permite aplicar todas las etapas del proceso de análisis y optimización de un compilador sobre código ensamblador 8086. La integración del análisis léxico, sintáctico y semántico junto con el Árbol de Expresiones, la generación de código intermedio en cuádruplos, el análisis de métricas de costo y la optimización local por bloques básicos permite validar la estructura y semántica del programa, traducirlo a una representación intermedia y mejorar su eficiencia.

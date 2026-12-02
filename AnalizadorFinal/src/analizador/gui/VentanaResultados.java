@@ -1,4 +1,9 @@
+
 package analizador.gui;
+
+// ==========================================
+// IMPORTACIONES
+// ==========================================
 
 import analizador.analisis.AnalizadorSemantico;
 import analizador.analisis.AnalizadorSintactico;
@@ -9,10 +14,13 @@ import analizador.codigo_intermedio.GeneradorCodigoIntermedio;
 import analizador.modelo.ErrorSemantico;
 import analizador.modelo.ErrorSintactico;
 import analizador.modelo.Token;
+import analizador.optimizacion.MetricasCosto;
+import analizador.optimizacion.OptimizadorLocal;
 
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
@@ -24,11 +32,9 @@ public class VentanaResultados extends JFrame {
 
     private List<Token> tokens;
 
-    // Analisis sintactico
     private List<ErrorSintactico> erroresSintacticos;
     private boolean sintaxisCorrecta;
 
-    // Analisis semantico
     private List<ErrorSemantico> erroresSemanticos;
     private boolean semanticaCorrecta;
 
@@ -74,7 +80,35 @@ public class VentanaResultados extends JFrame {
 
     private JTable tablaCuadruplos;
     private DefaultTableModel modeloCuadruplos;
+
     private JTextArea areaCodigoIntermedio;
+    private JLabel etiquetaResumenIntermedio;
+
+    // ==========================================
+    // COMPONENTES METRICAS DE COSTO
+    // ==========================================
+
+    private MetricasCosto metricasAntes;
+
+    private JTable tablaMetricas;
+    private DefaultTableModel modeloMetricas;
+
+    private JTable tablaDesglose;
+    private DefaultTableModel modeloDesglose;
+
+    private JLabel etiquetaResumenMetricas;
+
+    // ==========================================
+    // COMPONENTES OPTIMIZACION LOCAL
+    // ==========================================
+
+    private List<Cuadruplo> cuadruplosGenerados;
+
+    private JTable tablaOptimizados;
+    private DefaultTableModel modeloOptimizados;
+
+    private JTextArea areaCodigoOptimizado;
+    private JLabel etiquetaResumenOptimizacion;
 
     // ==========================================
     // CONSTRUCTOR
@@ -86,9 +120,7 @@ public class VentanaResultados extends JFrame {
 
         this.tokens = tokens;
 
-        // ==========================================
         // 1. ANALISIS SINTACTICO
-        // ==========================================
 
         this.sintaxisCorrecta =
                 AnalizadorSintactico.analizar(tokens);
@@ -96,11 +128,7 @@ public class VentanaResultados extends JFrame {
         this.erroresSintacticos =
                 AnalizadorSintactico.getErrores();
 
-        // ==========================================
         // 2. ANALISIS SEMANTICO
-        // ==========================================
-        // El analisis semantico solamente se ejecuta
-        // si el programa es sintacticamente correcto.
 
         if (this.sintaxisCorrecta) {
 
@@ -112,38 +140,30 @@ public class VentanaResultados extends JFrame {
 
         } else {
 
-            // Si hay errores sintacticos,
-            // el analisis semantico no se ejecuta.
-
             this.semanticaCorrecta = false;
 
             this.erroresSemanticos =
                     new ArrayList<ErrorSemantico>();
         }
 
-        // ==========================================
         // 3. ARBOL DE EXPRESION
-        // ==========================================
 
-        this.arbolPrograma = ArbolExpresion.construir(tokens);
+        this.arbolPrograma =
+                ArbolExpresion.construir(tokens);
 
-        // ==========================================
         // CONSTRUIR INTERFAZ
-        // ==========================================
 
         construirInterfaz();
 
-        // ==========================================
         // CARGAR RESULTADOS
-        // ==========================================
 
         cargarDatosLexico();
-
         cargarDatosSintactico();
-
         cargarDatosSemantico();
-
         cargarDatosArbol();
+        cargarDatosIntermedio();
+        cargarDatosMetricas();
+        cargarDatosOptimizacion();
     }
 
     // ==========================================
@@ -152,91 +172,71 @@ public class VentanaResultados extends JFrame {
 
     private void construirInterfaz() {
 
-        setDefaultCloseOperation(
-                JFrame.DISPOSE_ON_CLOSE
-        );
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
-        setSize(800, 550);
+        setSize(1050, 750);
 
         setLocationRelativeTo(null);
 
-        setLayout(
-                new BorderLayout(10, 10)
+        setLayout(new BorderLayout(10, 10));
+
+        // TITULO
+
+        JLabel titulo = new JLabel(
+                "Resultado del Analisis",
+                SwingConstants.CENTER
         );
 
-        // ==========================================
-        // TITULO
-        // ==========================================
-
-        JLabel titulo =
-                new JLabel(
-                        "Resultado del Analisis",
-                        SwingConstants.CENTER
-                );
-
         titulo.setFont(
-                new Font(
-                        "Arial",
-                        Font.BOLD,
-                        16
-                )
+                new Font("Arial", Font.BOLD, 16)
         );
 
         titulo.setBorder(
-                BorderFactory.createEmptyBorder(
-                        10,
-                        10,
-                        0,
-                        10
-                )
+                BorderFactory.createEmptyBorder(10, 10, 0, 10)
         );
 
-        add(
-                titulo,
-                BorderLayout.NORTH
-        );
+        add(titulo, BorderLayout.NORTH);
 
-        // ==========================================
-        // PESTANAS
-        // ==========================================
+        // PESTAÑAS
 
-        JTabbedPane pestanas =
-                new JTabbedPane();
+        JTabbedPane pestanas = new JTabbedPane();
 
-        // Pestaña del analizador lexico
         pestanas.addTab(
                 "Tokens (Lexico)",
                 construirPanelTokens()
         );
 
-        // Pestaña del analizador sintactico
         pestanas.addTab(
                 "Analisis Sintactico",
                 construirPanelSintactico()
         );
 
-        // Pestaña del analizador semantico
         pestanas.addTab(
                 "Analisis Semantico",
                 construirPanelSemantico()
         );
 
-        // Pestaña del arbol de expresion
         pestanas.addTab(
                 "Arbol de Expresion",
                 construirPanelArbol()
         );
 
-        // Pestaña de Codigo Intermedio (Cuadruplos)
         pestanas.addTab(
                 "Codigo Intermedio",
-                construirPanelCodigoIntermedio()
+                construirPanelIntermedio()
         );
 
-        add(
-                pestanas,
-                BorderLayout.CENTER
+        pestanas.addTab(
+                "Metricas de Costo (Antes)",
+                construirPanelMetricas()
         );
+
+        pestanas.addTab(
+                "Optimizacion Local",
+                construirPanelOptimizacion()
+        );
+
+        add(pestanas, BorderLayout.CENTER);
     }
 
     // ==========================================
@@ -245,14 +245,7 @@ public class VentanaResultados extends JFrame {
 
     private JPanel construirPanelTokens() {
 
-        JPanel panel =
-                new JPanel(
-                        new BorderLayout(5, 5)
-                );
-
-        // ==========================================
-        // TABLA DE TOKENS
-        // ==========================================
+        JPanel panel = new JPanel(new BorderLayout(5, 5));
 
         String[] columnas = {
             "Linea",
@@ -260,67 +253,35 @@ public class VentanaResultados extends JFrame {
             "Lexema"
         };
 
-        modeloTokens =
-                new DefaultTableModel(
-                        columnas,
-                        0
-                ) {
+        modeloTokens = new DefaultTableModel(columnas, 0) {
 
             @Override
-            public boolean isCellEditable(
-                    int row,
-                    int column) {
-
+            public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
 
-        tablaTokens =
-                new JTable(
-                        modeloTokens
-                );
+        tablaTokens = new JTable(modeloTokens);
 
         tablaTokens.setFont(
-                new Font(
-                        "Consolas",
-                        Font.PLAIN,
-                        13
-                )
+                new Font("Consolas", Font.PLAIN, 13)
         );
 
         tablaTokens.setRowHeight(22);
 
-        tablaTokens
-                .getTableHeader()
-                .setFont(
-                        new Font(
-                                "Arial",
-                                Font.BOLD,
-                                13
-                        )
-                );
+        tablaTokens.getTableHeader().setFont(
+                new Font("Arial", Font.BOLD, 13)
+        );
 
         panel.add(
-                new JScrollPane(
-                        tablaTokens
-                ),
+                new JScrollPane(tablaTokens),
                 BorderLayout.CENTER
         );
 
-        // ==========================================
-        // RESUMEN LEXICO
-        // ==========================================
-
-        etiquetaResumenLexico =
-                new JLabel();
+        etiquetaResumenLexico = new JLabel();
 
         etiquetaResumenLexico.setBorder(
-                BorderFactory.createEmptyBorder(
-                        5,
-                        10,
-                        10,
-                        10
-                )
+                BorderFactory.createEmptyBorder(5, 10, 10, 10)
         );
 
         panel.add(
@@ -337,33 +298,16 @@ public class VentanaResultados extends JFrame {
 
     private JPanel construirPanelSintactico() {
 
-        JPanel panel =
-                new JPanel(
-                        new BorderLayout(5, 5)
-                );
+        JPanel panel = new JPanel(new BorderLayout(5, 5));
 
-        // ==========================================
-        // RESUMEN SINTACTICO
-        // ==========================================
-
-        etiquetaResumenSintactico =
-                new JLabel();
+        etiquetaResumenSintactico = new JLabel();
 
         etiquetaResumenSintactico.setFont(
-                new Font(
-                        "Arial",
-                        Font.BOLD,
-                        15
-                )
+                new Font("Arial", Font.BOLD, 15)
         );
 
         etiquetaResumenSintactico.setBorder(
-                BorderFactory.createEmptyBorder(
-                        10,
-                        10,
-                        10,
-                        10
-                )
+                BorderFactory.createEmptyBorder(10, 10, 10, 10)
         );
 
         panel.add(
@@ -371,69 +315,39 @@ public class VentanaResultados extends JFrame {
                 BorderLayout.NORTH
         );
 
-        // ==========================================
-        // TABLA DE ERRORES
-        // ==========================================
-
         String[] columnas = {
             "Linea",
             "Descripcion del error"
         };
 
-        modeloErrores =
-                new DefaultTableModel(
-                        columnas,
-                        0
-                ) {
+        modeloErrores = new DefaultTableModel(columnas, 0) {
 
             @Override
-            public boolean isCellEditable(
-                    int row,
-                    int column) {
-
+            public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
 
-        tablaErrores =
-                new JTable(
-                        modeloErrores
-                );
+        tablaErrores = new JTable(modeloErrores);
 
         tablaErrores.setFont(
-                new Font(
-                        "Consolas",
-                        Font.PLAIN,
-                        13
-                )
+                new Font("Consolas", Font.PLAIN, 13)
         );
 
         tablaErrores.setRowHeight(22);
 
-        tablaErrores
-                .getTableHeader()
-                .setFont(
-                        new Font(
-                                "Arial",
-                                Font.BOLD,
-                                13
-                        )
-                );
+        tablaErrores.getTableHeader().setFont(
+                new Font("Arial", Font.BOLD, 13)
+        );
 
-        tablaErrores
-                .getColumnModel()
-                .getColumn(0)
-                .setPreferredWidth(60);
+        tablaErrores.getColumnModel()
+                .getColumn(0).setPreferredWidth(60);
 
-        tablaErrores
-                .getColumnModel()
-                .getColumn(1)
-                .setPreferredWidth(500);
+        tablaErrores.getColumnModel()
+                .getColumn(1).setPreferredWidth(500);
 
         panel.add(
-                new JScrollPane(
-                        tablaErrores
-                ),
+                new JScrollPane(tablaErrores),
                 BorderLayout.CENTER
         );
 
@@ -446,33 +360,16 @@ public class VentanaResultados extends JFrame {
 
     private JPanel construirPanelSemantico() {
 
-        JPanel panel =
-                new JPanel(
-                        new BorderLayout(5, 5)
-                );
+        JPanel panel = new JPanel(new BorderLayout(5, 5));
 
-        // ==========================================
-        // RESUMEN SEMANTICO
-        // ==========================================
-
-        etiquetaResumenSemantico =
-                new JLabel();
+        etiquetaResumenSemantico = new JLabel();
 
         etiquetaResumenSemantico.setFont(
-                new Font(
-                        "Arial",
-                        Font.BOLD,
-                        15
-                )
+                new Font("Arial", Font.BOLD, 15)
         );
 
         etiquetaResumenSemantico.setBorder(
-                BorderFactory.createEmptyBorder(
-                        10,
-                        10,
-                        10,
-                        10
-                )
+                BorderFactory.createEmptyBorder(10, 10, 10, 10)
         );
 
         panel.add(
@@ -480,69 +377,41 @@ public class VentanaResultados extends JFrame {
                 BorderLayout.NORTH
         );
 
-        // ==========================================
-        // TABLA DE ERRORES SEMANTICOS
-        // ==========================================
-
         String[] columnas = {
             "Linea",
             "Descripcion del error"
         };
 
         modeloErroresSemanticos =
-                new DefaultTableModel(
-                        columnas,
-                        0
-                ) {
+                new DefaultTableModel(columnas, 0) {
 
             @Override
-            public boolean isCellEditable(
-                    int row,
-                    int column) {
-
+            public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
 
         tablaErroresSemanticos =
-                new JTable(
-                        modeloErroresSemanticos
-                );
+                new JTable(modeloErroresSemanticos);
 
         tablaErroresSemanticos.setFont(
-                new Font(
-                        "Consolas",
-                        Font.PLAIN,
-                        13
-                )
+                new Font("Consolas", Font.PLAIN, 13)
         );
 
         tablaErroresSemanticos.setRowHeight(22);
 
-        tablaErroresSemanticos
-                .getTableHeader()
-                .setFont(
-                        new Font(
-                                "Arial",
-                                Font.BOLD,
-                                13
-                        )
-                );
+        tablaErroresSemanticos.getTableHeader().setFont(
+                new Font("Arial", Font.BOLD, 13)
+        );
 
-        tablaErroresSemanticos
-                .getColumnModel()
-                .getColumn(0)
-                .setPreferredWidth(60);
+        tablaErroresSemanticos.getColumnModel()
+                .getColumn(0).setPreferredWidth(60);
 
-        tablaErroresSemanticos
-                .getColumnModel()
-                .getColumn(1)
-                .setPreferredWidth(500);
+        tablaErroresSemanticos.getColumnModel()
+                .getColumn(1).setPreferredWidth(500);
 
         panel.add(
-                new JScrollPane(
-                        tablaErroresSemanticos
-                ),
+                new JScrollPane(tablaErroresSemanticos),
                 BorderLayout.CENTER
         );
 
@@ -555,15 +424,11 @@ public class VentanaResultados extends JFrame {
 
     private void cargarDatosLexico() {
 
-        List<Token> lista =
-                getTokens();
+        List<Token> lista = getTokens();
 
-        for (int i = 0;
-                i < lista.size();
-                i++) {
+        for (int i = 0; i < lista.size(); i++) {
 
-            Token t =
-                    lista.get(i);
+            Token t = lista.get(i);
 
             Object[] fila = {
                 t.getLinea(),
@@ -571,14 +436,11 @@ public class VentanaResultados extends JFrame {
                 t.getLexema()
             };
 
-            modeloTokens.addRow(
-                    fila
-            );
+            modeloTokens.addRow(fila);
         }
 
         etiquetaResumenLexico.setText(
-                "Total de tokens reconocidos: "
-                + lista.size()
+                "Total de tokens reconocidos: " + lista.size()
         );
     }
 
@@ -598,45 +460,31 @@ public class VentanaResultados extends JFrame {
             );
 
             etiquetaResumenSintactico.setForeground(
-                    new Color(
-                            0,
-                            128,
-                            0
-                    )
+                    new Color(0, 128, 0)
             );
 
         } else {
 
             etiquetaResumenSintactico.setText(
-                    "El programa NO es correcto. "
-                    + "Se encontraron "
+                    "El programa NO es correcto. Se encontraron "
                     + lista.size()
                     + " error(es) de sintaxis:"
             );
 
             etiquetaResumenSintactico.setForeground(
-                    new Color(
-                            178,
-                            34,
-                            34
-                    )
+                    new Color(178, 34, 34)
             );
 
-            for (int i = 0;
-                    i < lista.size();
-                    i++) {
+            for (int i = 0; i < lista.size(); i++) {
 
-                ErrorSintactico e =
-                        lista.get(i);
+                ErrorSintactico e = lista.get(i);
 
                 Object[] fila = {
                     e.getLinea(),
                     e.getMensaje()
                 };
 
-                modeloErrores.addRow(
-                        fila
-                );
+                modeloErrores.addRow(fila);
             }
         }
     }
@@ -650,10 +498,6 @@ public class VentanaResultados extends JFrame {
         List<ErrorSemantico> lista =
                 getErroresSemanticos();
 
-        // ==========================================
-        // SI EXISTEN ERRORES SINTACTICOS
-        // ==========================================
-
         if (!isSintaxisCorrecta()) {
 
             etiquetaResumenSemantico.setText(
@@ -662,19 +506,11 @@ public class VentanaResultados extends JFrame {
             );
 
             etiquetaResumenSemantico.setForeground(
-                    new Color(
-                            178,
-                            34,
-                            34
-                    )
+                    new Color(178, 34, 34)
             );
 
             return;
         }
-
-        // ==========================================
-        // SI NO HAY ERRORES SEMANTICOS
-        // ==========================================
 
         if (isSemanticaCorrecta()) {
 
@@ -683,19 +519,11 @@ public class VentanaResultados extends JFrame {
             );
 
             etiquetaResumenSemantico.setForeground(
-                    new Color(
-                            0,
-                            128,
-                            0
-                    )
+                    new Color(0, 128, 0)
             );
 
             return;
         }
-
-        // ==========================================
-        // SI HAY ERRORES SEMANTICOS
-        // ==========================================
 
         etiquetaResumenSemantico.setText(
                 "El programa NO es semanticamente correcto. "
@@ -705,28 +533,19 @@ public class VentanaResultados extends JFrame {
         );
 
         etiquetaResumenSemantico.setForeground(
-                new Color(
-                        178,
-                        34,
-                        34
-                )
+                new Color(178, 34, 34)
         );
 
-        for (int i = 0;
-                i < lista.size();
-                i++) {
+        for (int i = 0; i < lista.size(); i++) {
 
-            ErrorSemantico e =
-                    lista.get(i);
+            ErrorSemantico e = lista.get(i);
 
             Object[] fila = {
                 e.getLinea(),
                 e.getMensaje()
             };
 
-            modeloErroresSemanticos.addRow(
-                    fila
-            );
+            modeloErroresSemanticos.addRow(fila);
         }
     }
 
@@ -738,82 +557,60 @@ public class VentanaResultados extends JFrame {
         return tokens;
     }
 
-    public void setTokens(
-            List<Token> tokens) {
-
+    public void setTokens(List<Token> tokens) {
         this.tokens = tokens;
     }
 
-    public List<ErrorSintactico>
-            getErroresSintacticos() {
-
+    public List<ErrorSintactico> getErroresSintacticos() {
         return erroresSintacticos;
     }
 
     public void setErroresSintacticos(
-            List<ErrorSintactico>
-                    erroresSintacticos) {
+            List<ErrorSintactico> erroresSintacticos) {
 
-        this.erroresSintacticos =
-                erroresSintacticos;
+        this.erroresSintacticos = erroresSintacticos;
     }
 
     public boolean isSintaxisCorrecta() {
         return sintaxisCorrecta;
     }
 
-    public void setSintaxisCorrecta(
-            boolean sintaxisCorrecta) {
-
-        this.sintaxisCorrecta =
-                sintaxisCorrecta;
+    public void setSintaxisCorrecta(boolean sintaxisCorrecta) {
+        this.sintaxisCorrecta = sintaxisCorrecta;
     }
 
-    public List<ErrorSemantico>
-            getErroresSemanticos() {
-
+    public List<ErrorSemantico> getErroresSemanticos() {
         return erroresSemanticos;
     }
 
     public void setErroresSemanticos(
-            List<ErrorSemantico>
-                    erroresSemanticos) {
+            List<ErrorSemantico> erroresSemanticos) {
 
-        this.erroresSemanticos =
-                erroresSemanticos;
+        this.erroresSemanticos = erroresSemanticos;
     }
 
     public boolean isSemanticaCorrecta() {
         return semanticaCorrecta;
     }
 
-    public void setSemanticaCorrecta(
-            boolean semanticaCorrecta) {
-
-        this.semanticaCorrecta =
-                semanticaCorrecta;
+    public void setSemanticaCorrecta(boolean semanticaCorrecta) {
+        this.semanticaCorrecta = semanticaCorrecta;
     }
 
     public JTable getTablaTokens() {
         return tablaTokens;
     }
 
-    public void setTablaTokens(
-            JTable tablaTokens) {
-
-        this.tablaTokens =
-                tablaTokens;
+    public void setTablaTokens(JTable tablaTokens) {
+        this.tablaTokens = tablaTokens;
     }
 
     public JTable getTablaErrores() {
         return tablaErrores;
     }
 
-    public void setTablaErrores(
-            JTable tablaErrores) {
-
-        this.tablaErrores =
-                tablaErrores;
+    public void setTablaErrores(JTable tablaErrores) {
+        this.tablaErrores = tablaErrores;
     }
 
     public JTable getTablaErroresSemanticos() {
@@ -823,8 +620,7 @@ public class VentanaResultados extends JFrame {
     public void setTablaErroresSemanticos(
             JTable tablaErroresSemanticos) {
 
-        this.tablaErroresSemanticos =
-                tablaErroresSemanticos;
+        this.tablaErroresSemanticos = tablaErroresSemanticos;
     }
 
     // ==========================================
@@ -835,24 +631,39 @@ public class VentanaResultados extends JFrame {
 
         JPanel panel = new JPanel(new BorderLayout(5, 5));
 
-        // Etiqueta de titulo
         JLabel etiqueta = new JLabel(
                 "Arbol de Expresion del Programa (AST)",
                 SwingConstants.CENTER
         );
-        etiqueta.setFont(new Font("Arial", Font.BOLD, 14));
-        etiqueta.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+
+        etiqueta.setFont(
+                new Font("Arial", Font.BOLD, 14)
+        );
+
+        etiqueta.setBorder(
+                BorderFactory.createEmptyBorder(8, 10, 8, 10)
+        );
+
         panel.add(etiqueta, BorderLayout.NORTH);
 
-        // Area de texto donde se dibuja el arbol
         areaArbol = new JTextArea();
-        areaArbol.setFont(new Font("Consolas", Font.PLAIN, 13));
-        areaArbol.setEditable(false);
-        areaArbol.setBackground(new Color(245, 245, 245));
-        areaArbol.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
 
-        JScrollPane scroll = new JScrollPane(areaArbol);
-        panel.add(scroll, BorderLayout.CENTER);
+        areaArbol.setFont(
+                new Font("Consolas", Font.PLAIN, 13)
+        );
+
+        areaArbol.setEditable(false);
+
+        areaArbol.setBackground(new Color(245, 245, 245));
+
+        areaArbol.setBorder(
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)
+        );
+
+        panel.add(
+                new JScrollPane(areaArbol),
+                BorderLayout.CENTER
+        );
 
         return panel;
     }
@@ -862,78 +673,603 @@ public class VentanaResultados extends JFrame {
     // ==========================================
 
     private void cargarDatosArbol() {
-        if (arbolPrograma == null || arbolPrograma.getHijos().isEmpty()) {
-            areaArbol.setText("No se pudo construir el arbol de expresion.\n"
-                    + "Verifique que el codigo de entrada no este vacio.");
+
+        if (arbolPrograma == null
+                || arbolPrograma.getHijos().isEmpty()) {
+
+            areaArbol.setText(
+                    "No se pudo construir el arbol de expresion.\n"
+                    + "Verifique que el codigo de entrada no este vacio."
+            );
+
             return;
         }
-        areaArbol.setText(ArbolExpresion.arbolATexto(arbolPrograma));
+
+        areaArbol.setText(
+                ArbolExpresion.arbolATexto(arbolPrograma)
+        );
+
         areaArbol.setCaretPosition(0);
     }
 
     // ==========================================
-    // PANEL CODIGO INTERMEDIO (CUADRUPLOS)
+    // PANEL CODIGO INTERMEDIO
     // ==========================================
 
-    private JPanel construirPanelCodigoIntermedio() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
-        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+    private JPanel construirPanelIntermedio() {
 
-        // Título
-        JLabel titulo = new JLabel("Generación de Código Intermedio (Cuádruplos)", SwingConstants.CENTER);
-        titulo.setFont(new Font("Arial", Font.BOLD, 14));
-        panel.add(titulo, BorderLayout.NORTH);
+        JPanel panel = new JPanel(new BorderLayout(5, 5));
 
-        // Tabla de Cuadruplos
-        String[] columnas = {"Línea", "Operador", "Argumento 1", "Argumento 2", "Resultado"};
-        modeloCuadruplos = new DefaultTableModel(columnas, 0);
+        JLabel etiqueta = new JLabel(
+                "Codigo Intermedio (Cuadruplos / Tres Direcciones)",
+                SwingConstants.CENTER
+        );
+
+        etiqueta.setFont(
+                new Font("Arial", Font.BOLD, 14)
+        );
+
+        etiqueta.setBorder(
+                BorderFactory.createEmptyBorder(8, 10, 4, 10)
+        );
+
+        etiquetaResumenIntermedio =
+                new JLabel("", SwingConstants.CENTER);
+
+        etiquetaResumenIntermedio.setBorder(
+                BorderFactory.createEmptyBorder(0, 10, 6, 10)
+        );
+
+        JPanel norte = new JPanel(new GridLayout(2, 1));
+
+        norte.add(etiqueta);
+        norte.add(etiquetaResumenIntermedio);
+
+        panel.add(norte, BorderLayout.NORTH);
+
+        modeloCuadruplos = new DefaultTableModel(
+                new String[]{
+                    "No.", "Linea", "Operador",
+                    "Arg 1", "Arg 2", "Resultado"
+                }, 0) {
+
+            @Override
+            public boolean isCellEditable(int fila, int columna) {
+                return false;
+            }
+        };
+
         tablaCuadruplos = new JTable(modeloCuadruplos);
-        tablaCuadruplos.setEnabled(false);
-        JScrollPane scrollTabla = new JScrollPane(tablaCuadruplos);
-        scrollTabla.setBorder(BorderFactory.createTitledBorder("Tabla de Cuádruplos"));
 
-        // Área de texto para Código 3 Direcciones
+        tablaCuadruplos.setRowHeight(22);
+
+        tablaCuadruplos.setFont(
+                new Font("Consolas", Font.PLAIN, 13)
+        );
+
         areaCodigoIntermedio = new JTextArea();
-        areaCodigoIntermedio.setFont(new Font("Monospaced", Font.PLAIN, 14));
+
+        areaCodigoIntermedio.setFont(
+                new Font("Consolas", Font.PLAIN, 13)
+        );
+
         areaCodigoIntermedio.setEditable(false);
-        areaCodigoIntermedio.setBackground(new Color(245, 245, 245));
-        JScrollPane scrollTexto = new JScrollPane(areaCodigoIntermedio);
-        scrollTexto.setBorder(BorderFactory.createTitledBorder("Código de 3 Direcciones"));
 
-        // Dividir pantalla en dos
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, scrollTabla, scrollTexto);
-        split.setResizeWeight(0.6); // 60% tabla, 40% texto
+        areaCodigoIntermedio.setBackground(
+                new Color(245, 245, 245)
+        );
 
-        panel.add(split, BorderLayout.CENTER);
+        areaCodigoIntermedio.setBorder(
+                BorderFactory.createEmptyBorder(8, 12, 8, 12)
+        );
 
-        // Llamar a cargar datos
-        cargarDatosCodigoIntermedio();
+        JSplitPane division = new JSplitPane(
+                JSplitPane.VERTICAL_SPLIT,
+                new JScrollPane(tablaCuadruplos),
+                new JScrollPane(areaCodigoIntermedio)
+        );
+
+        division.setResizeWeight(0.55);
+
+        panel.add(division, BorderLayout.CENTER);
 
         return panel;
     }
 
-    private void cargarDatosCodigoIntermedio() {
-        if (!sintaxisCorrecta || arbolPrograma == null) {
-            areaCodigoIntermedio.setText("Debe haber una sintaxis correcta y un AST para generar cuádruplos.");
+    // ==========================================
+    // CARGAR DATOS DEL CODIGO INTERMEDIO
+    // ==========================================
+
+    private void cargarDatosIntermedio() {
+
+        modeloCuadruplos.setRowCount(0);
+
+        if (!sintaxisCorrecta || !semanticaCorrecta) {
+
+            etiquetaResumenIntermedio.setText(
+                    "No se genero codigo intermedio: "
+                    + "corrija primero los errores sintacticos/semanticos."
+            );
+
+            etiquetaResumenIntermedio.setForeground(
+                    new Color(180, 0, 0)
+            );
+
+            areaCodigoIntermedio.setText("");
+
             return;
         }
 
-        // Llamar a la lógica de tus compañeros
-        List<Cuadruplo> cuadruplos = GeneradorCodigoIntermedio.generar(arbolPrograma);
+        List<Cuadruplo> cuadruplos =
+                GeneradorCodigoIntermedio.generar(arbolPrograma);
 
-        // Llenar tabla
-        for (Cuadruplo c : cuadruplos) {
+        this.cuadruplosGenerados = cuadruplos;
+
+        for (int i = 0; i < cuadruplos.size(); i++) {
+
+            Cuadruplo c = cuadruplos.get(i);
+
             modeloCuadruplos.addRow(new Object[]{
-                    c.getNumero(),
-                    c.getOperador(),
-                    c.getArg1(),
-                    c.getArg2(),
-                    c.getResultado()
+                c.getNumero(),
+                c.getLinea(),
+                c.getOperador(),
+                c.getArg1(),
+                c.getArg2(),
+                c.getResultado()
             });
         }
 
-        // Llenar texto
-        areaCodigoIntermedio.setText(GeneradorCodigoIntermedio.aTexto(cuadruplos));
+        etiquetaResumenIntermedio.setText(
+                "Cuadruplos generados: " + cuadruplos.size()
+        );
+
+        etiquetaResumenIntermedio.setForeground(
+                new Color(0, 120, 0)
+        );
+
+        areaCodigoIntermedio.setText(
+                GeneradorCodigoIntermedio.aTexto(cuadruplos)
+        );
+
         areaCodigoIntermedio.setCaretPosition(0);
+    }
+
+    // ==========================================
+    // PANEL OPTIMIZACION LOCAL POR BLOQUES
+    // ==========================================
+
+    private JPanel construirPanelOptimizacion() {
+
+        JPanel panel = new JPanel(new BorderLayout(5, 5));
+
+        JLabel etiqueta = new JLabel(
+                "OPTIMIZACION LOCAL POR BLOQUES BASICOS",
+                SwingConstants.CENTER
+        );
+
+        etiqueta.setFont(
+                new Font("Arial", Font.BOLD, 16)
+        );
+
+        etiqueta.setBorder(
+                BorderFactory.createEmptyBorder(10, 10, 5, 10)
+        );
+
+        etiquetaResumenOptimizacion =
+                new JLabel("Esperando optimizacion...", SwingConstants.CENTER);
+
+        etiquetaResumenOptimizacion.setBorder(
+                BorderFactory.createEmptyBorder(5, 10, 8, 10)
+        );
+
+        JPanel norte = new JPanel(new GridLayout(2, 1));
+
+        norte.add(etiqueta);
+        norte.add(etiquetaResumenOptimizacion);
+
+        panel.add(norte, BorderLayout.NORTH);
+
+        // TABLA DE CODIGO OPTIMIZADO
+
+        modeloOptimizados = new DefaultTableModel(
+                new String[]{
+                    "No.", "Linea", "Operador",
+                    "Arg 1", "Arg 2", "Resultado"
+                }, 0) {
+
+            @Override
+            public boolean isCellEditable(int fila, int columna) {
+                return false;
+            }
+        };
+
+        tablaOptimizados = new JTable(modeloOptimizados);
+
+        tablaOptimizados.setRowHeight(23);
+
+        tablaOptimizados.setFont(
+                new Font("Consolas", Font.PLAIN, 13)
+        );
+
+        tablaOptimizados.getTableHeader().setFont(
+                new Font("Arial", Font.BOLD, 12)
+        );
+
+        // DETALLE DE LOS BLOQUES
+
+        areaCodigoOptimizado = new JTextArea();
+
+        areaCodigoOptimizado.setEditable(false);
+
+        areaCodigoOptimizado.setFont(
+                new Font("Consolas", Font.PLAIN, 13)
+        );
+
+        areaCodigoOptimizado.setBackground(
+                new Color(245, 245, 245)
+        );
+
+        areaCodigoOptimizado.setBorder(
+                BorderFactory.createEmptyBorder(10, 10, 10, 10)
+        );
+
+        // DIVISION DE LA VENTANA
+
+        JSplitPane division = new JSplitPane(
+                JSplitPane.VERTICAL_SPLIT,
+                new JScrollPane(tablaOptimizados),
+                new JScrollPane(areaCodigoOptimizado)
+        );
+
+        division.setResizeWeight(0.40);
+        division.setDividerLocation(250);
+
+        panel.add(division, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    // ==========================================
+    // CARGAR DATOS DE LA OPTIMIZACION LOCAL
+    // ==========================================
+
+    private void cargarDatosOptimizacion() {
+
+        modeloOptimizados.setRowCount(0);
+
+        if (!sintaxisCorrecta
+                || !semanticaCorrecta
+                || cuadruplosGenerados == null) {
+
+            etiquetaResumenOptimizacion.setText(
+                    "No se aplico optimizacion: "
+                    + "no hay codigo intermedio generado."
+            );
+
+            etiquetaResumenOptimizacion.setForeground(
+                    new Color(180, 0, 0)
+            );
+
+            areaCodigoOptimizado.setText("");
+
+            return;
+        }
+
+        // ======================================
+        // OPTIMIZAR POR BLOQUES BASICOS
+        // ======================================
+
+        OptimizadorLocal optimizador =
+                new OptimizadorLocal();
+
+        OptimizadorLocal.Resultado resultado =
+                optimizador.optimizarPorBloques(cuadruplosGenerados);
+
+        List<Cuadruplo> optimizado =
+                resultado.getCodigo();
+
+        // ======================================
+        // CARGAR TABLA DEL CODIGO OPTIMIZADO
+        // ======================================
+
+        for (int i = 0; i < optimizado.size(); i++) {
+
+            Cuadruplo c = optimizado.get(i);
+
+            modeloOptimizados.addRow(new Object[]{
+                c.getNumero(),
+                c.getLinea(),
+                c.getOperador(),
+                c.getArg1(),
+                c.getArg2(),
+                c.getResultado()
+            });
+        }
+
+        // ======================================
+        // CALCULAR RESUMEN
+        // ======================================
+
+        int antes = cuadruplosGenerados.size();
+
+        int despues = optimizado.size();
+
+        int eliminados = antes - despues;
+
+        int cantidadBloques = resultado.getBloques().size();
+
+        etiquetaResumenOptimizacion.setText(
+                "Bloques: " + cantidadBloques
+                + "  |  Cuadruplos: " + antes
+                + " -> " + despues
+                + "  |  Eliminados: " + eliminados
+        );
+
+        etiquetaResumenOptimizacion.setForeground(
+                new Color(0, 120, 0)
+        );
+
+        // ======================================
+        // MOSTRAR REPORTE POR BLOQUES
+        // ======================================
+
+        areaCodigoOptimizado.setText(
+                resultado.getReporte()
+        );
+
+        areaCodigoOptimizado.setCaretPosition(0);
+    }
+
+    // ==========================================
+    // PANEL METRICAS DE COSTO ANTES DE OPTIMIZAR
+    // ==========================================
+
+    private JPanel construirPanelMetricas() {
+
+        JPanel panel = new JPanel(new BorderLayout(5, 5));
+
+        JLabel etiqueta = new JLabel(
+                "Metricas de Costo del Codigo Intermedio (ANTES de optimizar)",
+                SwingConstants.CENTER
+        );
+
+        etiqueta.setFont(
+                new Font("Arial", Font.BOLD, 14)
+        );
+
+        etiqueta.setBorder(
+                BorderFactory.createEmptyBorder(8, 10, 4, 10)
+        );
+
+        etiquetaResumenMetricas =
+                new JLabel("", SwingConstants.CENTER);
+
+        etiquetaResumenMetricas.setBorder(
+                BorderFactory.createEmptyBorder(0, 10, 6, 10)
+        );
+
+        JPanel norte = new JPanel(new GridLayout(2, 1));
+
+        norte.add(etiqueta);
+        norte.add(etiquetaResumenMetricas);
+
+        panel.add(norte, BorderLayout.NORTH);
+
+        // TABLA RESUMEN
+
+        modeloMetricas = new DefaultTableModel(
+                new String[]{"Metrica", "Valor"}, 0) {
+
+            @Override
+            public boolean isCellEditable(int fila, int columna) {
+                return false;
+            }
+        };
+
+        tablaMetricas = new JTable(modeloMetricas);
+
+        tablaMetricas.setRowHeight(22);
+
+        tablaMetricas.setFont(
+                new Font("Consolas", Font.PLAIN, 13)
+        );
+
+        tablaMetricas.getTableHeader().setFont(
+                new Font("Arial", Font.BOLD, 13)
+        );
+
+        tablaMetricas.getColumnModel()
+                .getColumn(0).setPreferredWidth(380);
+
+        tablaMetricas.getColumnModel()
+                .getColumn(1).setPreferredWidth(200);
+
+        // TABLA DESGLOSE
+
+        modeloDesglose = new DefaultTableModel(
+                new String[]{
+                    "Tipo de instruccion",
+                    "Cantidad",
+                    "Costo unit.",
+                    "Costo total",
+                    "Ciclos unit. 8086",
+                    "Ciclos total"
+                }, 0) {
+
+            @Override
+            public boolean isCellEditable(int fila, int columna) {
+                return false;
+            }
+        };
+
+        tablaDesglose = new JTable(modeloDesglose);
+
+        tablaDesglose.setRowHeight(22);
+
+        tablaDesglose.setFont(
+                new Font("Consolas", Font.PLAIN, 13)
+        );
+
+        tablaDesglose.getTableHeader().setFont(
+                new Font("Arial", Font.BOLD, 13)
+        );
+
+        JSplitPane division = new JSplitPane(
+                JSplitPane.VERTICAL_SPLIT,
+                new JScrollPane(tablaMetricas),
+                new JScrollPane(tablaDesglose)
+        );
+
+        division.setResizeWeight(0.6);
+
+        panel.add(division, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    // ==========================================
+    // CARGAR METRICAS DE COSTO
+    // ==========================================
+
+    private void cargarDatosMetricas() {
+
+        modeloMetricas.setRowCount(0);
+        modeloDesglose.setRowCount(0);
+
+        if (!sintaxisCorrecta
+                || !semanticaCorrecta
+                || cuadruplosGenerados == null) {
+
+            etiquetaResumenMetricas.setText(
+                    "No se calcularon metricas: "
+                    + "no hay codigo intermedio generado."
+            );
+
+            etiquetaResumenMetricas.setForeground(
+                    new Color(180, 0, 0)
+            );
+
+            return;
+        }
+
+        // CALCULAR METRICAS ANTES DE OPTIMIZAR
+
+        metricasAntes =
+                MetricasCosto.calcular(cuadruplosGenerados);
+
+        MetricasCosto m = metricasAntes;
+
+        modeloMetricas.addRow(new Object[]{
+            "Total de cuadruplos (instrucciones)",
+            m.getTotalInstrucciones()
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "Asignaciones",
+            m.getConteo(MetricasCosto.Tipo.ASIGNACION)
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "Operaciones aritmeticas (total)",
+            m.getOperacionesAritmeticas()
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "   Sumas",
+            m.getConteo(MetricasCosto.Tipo.SUMA)
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "   Restas",
+            m.getConteo(MetricasCosto.Tipo.RESTA)
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "   Multiplicaciones",
+            m.getConteo(MetricasCosto.Tipo.MULTIPLICACION)
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "   Divisiones",
+            m.getConteo(MetricasCosto.Tipo.DIVISION)
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "Saltos",
+            m.getConteo(MetricasCosto.Tipo.SALTO)
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "Etiquetas",
+            m.getConteo(MetricasCosto.Tipo.ETIQUETA)
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "Variables distintas",
+            m.getVariables().size() + "  " + m.getVariables()
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "Registros distintos",
+            m.getRegistros().size() + "  " + m.getRegistros()
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "Temporales distintos",
+            m.getTemporales().size() + "  " + m.getTemporales()
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "Constantes distintas",
+            m.getConstantes().size() + "  " + m.getConstantes()
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "COSTO RELATIVO TOTAL",
+            m.getCostoTotal()
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "CICLOS ESTIMADOS 8086",
+            m.getCiclosTotales()
+        });
+
+        modeloMetricas.addRow(new Object[]{
+            "Costo promedio por instruccion",
+            String.format("%.2f", m.getCostoPromedio())
+        });
+
+        // DESGLOSE POR TIPO DE INSTRUCCION
+
+        MetricasCosto.Tipo[] tipos =
+                MetricasCosto.Tipo.values();
+
+        for (int i = 0; i < tipos.length; i++) {
+
+            MetricasCosto.Tipo t = tipos[i];
+
+            if (m.getConteo(t) == 0) {
+                continue;
+            }
+
+            modeloDesglose.addRow(new Object[]{
+                t.getNombre(),
+                m.getConteo(t),
+                t.getCostoRelativo(),
+                m.getCostoTipo(t),
+                t.getCiclos(),
+                m.getCiclosTipo(t)
+            });
+        }
+
+        etiquetaResumenMetricas.setText(
+                "Costo relativo: " + m.getCostoTotal()
+                + "  |  Ciclos estimados 8086: " + m.getCiclosTotales()
+                + "  |  Instrucciones: " + m.getTotalInstrucciones()
+        );
+
+        etiquetaResumenMetricas.setForeground(
+                new Color(0, 120, 0)
+        );
     }
 }
