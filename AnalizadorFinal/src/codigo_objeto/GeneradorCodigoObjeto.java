@@ -1,6 +1,6 @@
 package codigo_objeto;
 
-import analizador.codigo_intermedio.intermedio.Cuadruplo;
+import analizador.codigo_intermedio.Cuadruplo;
 import analizador.optimizacion.MetricasCosto;
 import analizador.optimizacion.MetricasCosto.Tipo;
 import analizador.optimizacion.OptimizadorLocal;

@@ -13,19 +13,19 @@
 
 ---
 
-# ANALIZADOR LÉXICO, SINTÁCTICO, SEMÁNTICO, ÁRBOLES DE EXPRESIONES, CÓDIGO INTERMEDIO Y OPTIMIZACIÓN PARA ENSAMBLADOR 8086
+# ANALIZADOR LÉXICO, SINTÁCTICO, SEMÁNTICO, ÁRBOLES DE EXPRESIONES, CÓDIGO INTERMEDIO, OPTIMIZACIÓN Y CÓDIGO OBJETO PARA ENSAMBLADOR 8086
 
 ## Descripción
 
-El proyecto consiste en desarrollar un analizador y optimizador de código ensamblador 8086 utilizando Java. El programa recibe como entrada un bloque de código y ejecuta las etapas de análisis léxico, sintáctico y semántico, construcción del Árbol de Expresiones (AST), generación de código intermedio, cálculo de métricas de costo y optimización local por bloques básicos.
+El proyecto consiste en desarrollar un compilador/analizador completo de código ensamblador 8086 utilizando Java. El programa recibe como entrada un bloque de código y ejecuta todas las etapas: análisis léxico, sintáctico y semántico, construcción del Árbol de Expresiones (AST), generación de código intermedio, métricas de costo (antes y después), optimización local por bloques básicos y generación de código objeto 8086.
 
-El análisis léxico identifica los elementos que forman el código y los convierte en tokens. El análisis sintáctico verifica que los tokens estén organizados de acuerdo con la estructura del lenguaje ensamblador 8086. El análisis semántico comprueba que el código tenga sentido, verificando aspectos como variables declaradas, compatibilidad de tamaños, segmentos y destinos de saltos. A partir de los tokens válidos se construye un Árbol de Expresiones (AST) que representa jerárquicamente las instrucciones. Posteriormente se genera código intermedio en forma de cuádruplos y código de tres direcciones, se calculan métricas de costo y ciclos estimados 8086, y finalmente se aplica optimización local por bloques básicos.
+El análisis léxico identifica los elementos que forman el código y los convierte en tokens. El análisis sintáctico verifica que los tokens estén organizados de acuerdo con la estructura del lenguaje ensamblador 8086. El análisis semántico comprueba que el código tenga sentido, verificando aspectos como variables declaradas, compatibilidad de tamaños, segmentos y destinos de saltos. A partir de los tokens válidos se construye un Árbol de Expresiones (AST) que representa jerárquicamente las instrucciones. Posteriormente se genera código intermedio en forma de cuádruplos y código de tres direcciones, se miden su costo y ciclos estimados 8086, se optimiza localmente por bloques básicos, se comparan las métricas antes y después de optimizar y finalmente se traduce a código objeto en ensamblador 8086 (formato MASM / EMU8086).
 
-Los resultados de todas las fases se muestran mediante una interfaz gráfica organizada en 7 pestañas.
+Los resultados de todas las fases se muestran mediante una interfaz gráfica organizada en 9 pestañas.
 
 ## Objetivo
 
-Desarrollar un analizador de código ensamblador 8086 en Java capaz de realizar análisis léxico, sintáctico y semántico, construir su árbol de expresiones, generar código intermedio en forma de cuádruplos, calcular métricas de costo y aplicar optimización local por bloques básicos.
+Desarrollar un analizador y traductor de código ensamblador 8086 en Java capaz de realizar análisis léxico, sintáctico y semántico, construir su árbol de expresiones, generar código intermedio en forma de cuádruplos, calcular métricas de costo antes y después de optimizar, aplicar optimización local por bloques básicos y generar el código objeto correspondiente.
 
 ## Objetivos específicos
 
@@ -39,19 +39,20 @@ Desarrollar un analizador de código ensamblador 8086 en Java capaz de realizar 
 - Detectar errores semánticos.
 - Construir un Árbol de Expresiones (AST) para representar jerárquicamente las operaciones y sus operandos.
 - Generar código intermedio en forma de cuádruplos y código de tres direcciones a partir del AST.
-- Calcular métricas de costo relativo y ciclos estimados 8086 del código intermedio generado.
-- Aplicar optimización local por bloques básicos (propagación de constantes, plegado de constantes, eliminación de código muerto y eliminación de operaciones redundantes).
+- Calcular métricas de costo relativo y ciclos estimados 8086 antes y después de optimizar.
+- Aplicar optimización local por bloques básicos (propagación de constantes y copias, plegado de constantes, simplificación algebraica, reducción de fuerza, subexpresiones comunes y código muerto).
+- Generar el código objeto en ensamblador 8086 (`.MODEL SMALL`, `.DATA`, `.CODE`) con opción para exportarlo como archivo `.asm`.
 - Mostrar los resultados mediante una interfaz gráfica.
 
 ## Tecnología utilizada
 
-**Java:** fue la única tecnología utilizada para desarrollar el proyecto. Se utilizó para implementar la lógica de los analizadores, la construcción del árbol, el generador de código intermedio, el optimizador local y la interfaz gráfica.
+**Java:** fue la única tecnología utilizada para desarrollar el proyecto. Se utilizó para implementar la lógica de los analizadores, la construcción del árbol, el generador de código intermedio, el optimizador local, el generador de código objeto y la interfaz gráfica.
 
-Para la interfaz gráfica se utilizaron componentes de **Java Swing**, como `JFrame`, `JTextArea`, `JButton`, `JTable`, `JTabbedPane`, `JSplitPane` y `JOptionPane`.
+Para la interfaz gráfica se utilizaron componentes de **Java Swing**, como `JFrame`, `JTextArea`, `JButton`, `JTable`, `JTabbedPane`, `JSplitPane`, `JFileChooser` y `JOptionPane`.
 
 ## Funcionamiento del proyecto
 
-El proceso de análisis sigue el siguiente flujo:
+El proceso completo sigue el siguiente flujo:
 
 1. Código ensamblador 8086.
 2. Analizador léxico.
@@ -60,9 +61,11 @@ El proceso de análisis sigue el siguiente flujo:
 5. Analizador semántico.
 6. Construcción del Árbol de Expresiones (AST).
 7. Generación de Código Intermedio (Cuádruplos y Código de 3 Direcciones).
-8. Cálculo de Métricas de Costo (antes de optimizar).
+8. Cálculo de Métricas de Costo (Antes de optimizar).
 9. Optimización Local por Bloques Básicos.
-10. Visualización de resultados en 7 pestañas.
+10. Comparación de Métricas de Costo (Antes vs Después).
+11. Generación de Código Objeto 8086 (con exportación `.asm`).
+12. Visualización de resultados en 9 pestañas.
 
 ## Ejemplos de prueba
 
@@ -202,9 +205,11 @@ Durante el análisis léxico se pueden reconocer diferentes tipos de elementos:
 
 **Código Intermedio:** traduce el árbol de expresiones a una representación simplificada en forma de cuádruplos y código de tres direcciones.
 
-**Métricas de Costo:** analiza el código intermedio generado antes de optimizar para contar instrucciones, operandos, costo relativo total y ciclos estimados de reloj del procesador 8086.
+**Métricas de Costo (Antes y Después):** analiza los cuádruplos antes y después de optimizar para contar instrucciones, operandos, costo relativo total, ciclos estimados de reloj del procesador 8086 y el porcentaje de mejora logrado.
 
 **Optimización Local:** divide el código intermedio en bloques básicos y reduce instrucciones redundantes o innecesarias conservando el comportamiento del programa.
+
+**Código Objeto:** traduce los cuádruplos optimizados a instrucciones ensamblador 8086 en formato MASM / EMU8086.
 
 ## Código Intermedio (Cuádruplos)
 
@@ -269,9 +274,9 @@ FIN:
     halt
 ```
 
-## Métricas de Costo
+## Métricas de Costo (Antes y Después)
 
-La clase `MetricasCosto` evalúa los cuádruplos generados **antes de optimizar** para medir el costo computacional del programa. Identifica variables, registros, temporales (`T1`, `T2`, ...) y constantes distintas, además de contabilizar cada tipo de instrucción con los siguientes pesos:
+La clase `MetricasCosto` evalúa los cuádruplos tanto **antes** como **después** de la optimización para cuantificar la mejora obtenida. Identifica variables, registros, temporales (`T1`, `T2`, ...) y constantes distintas, además de contabilizar cada tipo de instrucción con los siguientes pesos:
 
 | Tipo de instrucción | Costo relativo | Ciclos estimados 8086 |
 |---------------------|:--------------:|:---------------------:|
@@ -284,20 +289,31 @@ La clase `MetricasCosto` evalúa los cuádruplos generados **antes de optimizar*
 | Etiqueta (`label`) | 0 | 0 |
 | Otra instrucción | 1 | 2 |
 
+En la pestaña **Metricas de Costo (Antes)** se muestra el resumen inicial y su desglose por instrucción, mientras que en **Metricas de Costo (Despues)** se compara *Antes vs Después* (ahorro por métrica y porcentaje de mejora por bloque básico).
+
 ## Optimización Local por Bloques Básicos
 
-La clase `OptimizadorLocal` divide la lista de cuádruplos en **bloques básicos** (iniciando un nuevo bloque al encontrar una etiqueta y terminándolo al encontrar un salto) y ejecuta hasta 10 pasadas iterativas por bloque aplicando cuatro técnicas de optimización local:
+La clase `OptimizadorLocal` divide la lista de cuádruplos en **bloques básicos** (iniciando un nuevo bloque al encontrar una etiqueta y terminándolo al encontrar un salto) y ejecuta hasta 10 pasadas iterativas por bloque aplicando seis técnicas de optimización local:
 
-1. **Propagación de constantes:** sustituye variables/registros cuyo valor constante o copia es conocido dentro del bloque.
+1. **Propagación de constantes y copias:** sustituye variables/registros cuyo valor constante o copia es conocido dentro del bloque.
 2. **Plegado de constantes:** evalúa en tiempo de compilación operaciones aritméticas entre dos constantes numéricas (decimales o hexadecimales).
-3. **Eliminación de código muerto:** recorre el bloque de atrás hacia adelante y descarta asignaciones a sí mismas (`x = x`) e instrucciones cuyo resultado no es leído posteriormente ni corresponde a la salida del bloque.
-4. **Eliminación de operaciones redundantes:**
-   - Identidades algebraicas (`x + 0`, `x - 0`, `x - x = 0`, `x * 1`, `x * 0 = 0`, `x / 1`).
-   - Reducción de fuerza (`x * 2` → `x + x`).
-   - Eliminación de subexpresiones comunes reutilizando cálculos previos disponibles en el bloque.
+3. **Simplificación algebraica:** aplica identidades como `x + 0`, `x - 0`, `x - x = 0`, `x * 1`, `x * 0 = 0` y `x / 1`.
+4. **Reducción de fuerza:** reemplaza multiplicaciones por 2 por sumas (`x * 2` → `x + x`).
+5. **Subexpresión común:** reutiliza cálculos previos disponibles dentro del bloque.
+6. **Código muerto:** recorre el bloque de atrás hacia adelante descartando asignaciones a sí mismas (`x = x`), escrituras sobrescritas sin leerse y temporales (`T1`, `T2`, ...) que no se vuelven a usar, conservando vivos los registros y variables al salir del bloque.
 
-En la pestaña **Optimizacion Local** se muestra la tabla de cuádruplos optimizados junto con el reporte detallado por bloque (instrucciones antes/después, costo antes/después y técnicas aplicadas).
+En la pestaña **Optimizacion Local** se muestra la tabla resumen por bloque básico (instrucciones, costo antes/después y técnicas aplicadas) junto con el reporte detallado y el código optimizado final.
+
+## Código Objeto (Ensamblador 8086)
+
+La clase `GeneradorCodigoObjeto` representa la fase final y traduce los cuádruplos ya optimizados a código ensamblador 8086 compatible con **MASM / EMU8086**:
+
+- Declara en `.DATA` las variables y temporales utilizados como palabras de 16 bits (`DW 0`).
+- Genera la estructura completa del programa (`.MODEL SMALL`, `.STACK 100h`, `.DATA`, `.CODE`, `MAIN PROC`, `MOV AX, @DATA`, `MOV DS, AX`, cierre con `MOV AX, 4C00h` / `INT 21h`).
+- Traduce asignaciones (`MOV`), operaciones aritméticas (`ADD`, `SUB`, `NEG`, `MUL`, `DIV` usando registros auxiliares cuando ambos operandos son memoria o inmediatos no permitidos), comparaciones (`CMP`), saltos (`JMP` / `Jxx`), etiquetas e instrucciones simples.
+
+En la pestaña **Codigo Objeto** se muestra la tabla de equivalencia por cuádruplo, el programa completo en ensamblador 8086 y un botón **Guardar como .asm** para exportar el archivo.
 
 ## Conclusión
 
-El proyecto permite aplicar todas las etapas del proceso de análisis y optimización de un compilador sobre código ensamblador 8086. La integración del análisis léxico, sintáctico y semántico junto con el Árbol de Expresiones, la generación de código intermedio en cuádruplos, el análisis de métricas de costo y la optimización local por bloques básicos permite validar la estructura y semántica del programa, traducirlo a una representación intermedia y mejorar su eficiencia.
+El proyecto permite aplicar todas las etapas del proceso de compilación sobre código ensamblador 8086: análisis léxico, sintáctico y semántico, construcción del Árbol de Expresiones (AST), generación de código intermedio en cuádruplos, análisis de métricas de costo antes y después, optimización local por bloques básicos y generación final de código objeto listo para ensamblar.
