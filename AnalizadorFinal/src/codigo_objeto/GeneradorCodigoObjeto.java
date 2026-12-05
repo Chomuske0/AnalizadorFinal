@@ -42,7 +42,12 @@ public class GeneradorCodigoObjeto {
 
     /** Instrucciones de 0 o 1 operando que se pasan tal cual. */
     private static final Set<String> SIMPLES = new HashSet<String>(Arrays.asList(
-            "INC", "DEC", "NEG", "NOT", "PUSH", "POP", "INT", "NOP", "RET", "HLT"));
+            "INC", "DEC", "NEG", "NOT", "PUSH", "POP", "INT", "NOP", "RET", "HLT",
+            "CALL", "STC", "CLC", "STI", "CLI"));
+
+    /** Directivas de declaracion de datos que van en .DATA. */
+    private static final Set<String> DIRECTIVAS_DATOS = new HashSet<String>(Arrays.asList(
+            "DB", "DW", "DD", "DQ", "EQU"));
 
     // ==========================================
     // RESULTADOS
@@ -81,6 +86,7 @@ public class GeneradorCodigoObjeto {
 
     private Set<String> etiquetas;
     private List<String> avisos;
+    private java.util.Map<String, String> declaracionesDatos;
 
     // ==========================================
     // PUNTO DE ENTRADA
@@ -90,10 +96,26 @@ public class GeneradorCodigoObjeto {
         Resultado r = new Resultado();
         etiquetas = new HashSet<String>();
         avisos = new ArrayList<String>();
+        declaracionesDatos = new java.util.LinkedHashMap<String, String>();
 
-        // 1. Recolectar los nombres de etiquetas (para no confundirlos con variables)
+        // 1. Recolectar etiquetas y declaraciones de datos (.DATA)
         for (Cuadruplo q : codigo) {
-            Tipo t = MetricasCosto.clasificar(q.getOperador());
+            String mn = q.getOperador() == null ? "" : q.getOperador().trim().toUpperCase();
+            if (DIRECTIVAS_DATOS.contains(mn)) {
+                String nombre = vacio(q.getResultado()) ? null : q.getResultado().trim();
+                String valor = vacio(q.getArg1()) ? "?" : q.getArg1().trim();
+                if (nombre != null) {
+                    declaracionesDatos.put(nombre.toUpperCase(), nombre + " " + mn + " " + valor);
+                    r.variables.add(nombre);
+                }
+                continue;
+            }
+            if (mn.equals("PROC")) {
+                String n = limpia(primero(q.getResultado(), q.getArg1()));
+                if (n != null) etiquetas.add(n.toUpperCase());
+                continue;
+            }
+            Tipo t = MetricasCosto.clasificar(mn);
             if (t == Tipo.ETIQUETA) {
                 String n = limpia(primero(q.getResultado(), q.getArg1()));
                 if (n != null) etiquetas.add(n.toUpperCase());
@@ -131,10 +153,70 @@ public class GeneradorCodigoObjeto {
         String res = vacio(q.getResultado()) ? null : q.getResultado().trim();
         Tipo tipo = MetricasCosto.clasificar(mn);
 
-        // Instrucciones simples (INC, DEC, PUSH, INT ...)
+        // Directivas de datos (ya emitidas en .DATA) y fin de programa (ya emitido en END MAIN)
+        if (DIRECTIVAS_DATOS.contains(mn) || mn.equals("END")) {
+            return;
+        }
+
+        // Procedimientos
+        if (mn.equals("PROC") && res != null) {
+            out.add(res + ":");
+            return;
+        }
+        if (mn.equals("ENDP")) {
+            return;
+        }
+
+        // HALT -> HLT
+        if (mn.equals("HALT")) {
+            out.add("HLT");
+            return;
+        }
+
+        // Instrucciones simples (INC, DEC, PUSH, INT, CALL, STC, CLC, STI, CLI ...)
         if (SIMPLES.contains(mn)) {
             String operando = a1 != null ? a1 : (res != null ? res : a2);
             out.add(operando == null ? mn : mn + " " + op(operando));
+            return;
+        }
+
+        // LEA, IN, OUT
+        if (mn.equals("LEA") && a1 != null && res != null) {
+            out.add("LEA " + op(res) + ", " + op(a1));
+            return;
+        }
+        if (mn.equals("IN") && a1 != null && res != null) {
+            out.add("IN " + op(res) + ", " + op(a1));
+            return;
+        }
+        if (mn.equals("OUT") && a1 != null && res != null) {
+            out.add("OUT " + op(res) + ", " + op(a1));
+            return;
+        }
+
+        // Operadores a nivel de bits y desplazamientos
+        if (mn.equals("~") && a1 != null && res != null) {
+            if (!a1.equalsIgnoreCase(res)) {
+                asignar(a1, res, out);
+            }
+            out.add("NOT " + op(res));
+            return;
+        }
+        if ((mn.equals("&") || mn.equals("AND") || mn.equals("|") || mn.equals("OR")
+                || mn.equals("^") || mn.equals("XOR")) && a1 != null && a2 != null && res != null) {
+            String opBit = (mn.equals("&") || mn.equals("AND")) ? "AND"
+                    : (mn.equals("|") || mn.equals("OR")) ? "OR" : "XOR";
+            bitABit(opBit, a1, a2, res, out);
+            return;
+        }
+        if ((mn.equals("<<") || mn.equals("SHL") || mn.equals(">>") || mn.equals("SHR")
+                || mn.equals("ROL") || mn.equals("ROR")) && a1 != null && a2 != null && res != null) {
+            String opDesp = mn.equals("<<") ? "SHL" : mn.equals(">>") ? "SHR" : mn;
+            desplazar(opDesp, a1, a2, res, out);
+            return;
+        }
+        if (mn.equals("%") && a1 != null && a2 != null && res != null) {
+            modulo(a1, a2, res, out);
             return;
         }
 
@@ -158,6 +240,14 @@ public class GeneradorCodigoObjeto {
                     out.add("JMP " + dest);
                 } else if (mn.startsWith("J")) {
                     out.add(mn + " " + dest);
+                } else if (mn.startsWith("IF")) {
+                    String jxx = saltoRelacional(mn);
+                    if (jxx != null) {
+                        out.add(jxx + " " + dest);
+                    } else {
+                        out.add("; no traducido (salto condicional '" + mn + "'): "
+                                + OptimizadorLocal.texto(q));
+                    }
                 } else {
                     out.add("; no traducido (salto condicional '" + mn + "'): "
                             + OptimizadorLocal.texto(q));
@@ -285,6 +375,70 @@ public class GeneradorCodigoObjeto {
         }
     }
 
+    // ---------- AND / OR / XOR ----------
+    private void bitABit(String mn, String a1, String a2, String res, List<String> out) {
+        String r = esRegistro(res) ? res.toUpperCase() : libre(a1, a2, res);
+        if (a1.equalsIgnoreCase(r)) {
+            out.add(mn + " " + r + ", " + op(a2));
+        } else if (a2.equalsIgnoreCase(r)) {
+            out.add(mn + " " + r + ", " + op(a1));
+        } else {
+            out.add("MOV " + r + ", " + op(a1));
+            out.add(mn + " " + r + ", " + op(a2));
+        }
+        if (!r.equalsIgnoreCase(res)) {
+            out.add("MOV " + op(res) + ", " + r);
+        }
+    }
+
+    // ---------- SHL / SHR / ROL / ROR ----------
+    private void desplazar(String mn, String a1, String a2, String res, List<String> out) {
+        String r = esRegistro(res) ? res.toUpperCase() : libre(a1, a2, res, "CX");
+        if (!a1.equalsIgnoreCase(r)) {
+            out.add("MOV " + r + ", " + op(a1));
+        }
+        if (a2.trim().equals("1") || a2.trim().equalsIgnoreCase("CL")) {
+            out.add(mn + " " + r + ", " + op(a2));
+        } else {
+            out.add("MOV CL, " + op(a2));
+            out.add(mn + " " + r + ", CL");
+        }
+        if (!r.equalsIgnoreCase(res)) {
+            out.add("MOV " + op(res) + ", " + r);
+        }
+    }
+
+    // ---------- x = y % z ----------
+    private void modulo(String a1, String a2, String res, List<String> out) {
+        String fuente = op(a2);
+        String p = padre(a2);
+        if (esConstante(a2) || p.equals("AX") || p.equals("DX")) {
+            String r = libre(a1, a2, res, "AX", "DX");
+            out.add("MOV " + r + ", " + op(a2));
+            fuente = r;
+        }
+        if (!a1.equalsIgnoreCase("AX")) {
+            out.add("MOV AX, " + op(a1));
+        }
+        out.add("XOR DX, DX");
+        out.add("DIV " + fuente);
+        if (!res.equalsIgnoreCase("DX")) {
+            out.add("MOV " + op(res) + ", DX");
+        }
+    }
+
+    private String saltoRelacional(String mn) {
+        switch (mn) {
+            case "IF==": return "JE";
+            case "IF!=": return "JNE";
+            case "IF>":  return "JG";
+            case "IF<":  return "JL";
+            case "IF>=": return "JGE";
+            case "IF<=": return "JLE";
+            default:     return null;
+        }
+    }
+
     // ==========================================
     // PROGRAMA COMPLETO
     // ==========================================
@@ -303,7 +457,12 @@ public class GeneradorCodigoObjeto {
             sb.append("    ; (sin variables)\n");
         }
         for (String v : r.variables) {
-            sb.append("    ").append(v).append(" DW 0\n");
+            String decl = declaracionesDatos.get(v.toUpperCase());
+            if (decl != null) {
+                sb.append("    ").append(decl).append("\n");
+            } else {
+                sb.append("    ").append(v).append(" DW 0\n");
+            }
         }
 
         sb.append("\n.CODE\n");
@@ -314,6 +473,9 @@ public class GeneradorCodigoObjeto {
         int total = 0;
         for (Traduccion t : r.traducciones) {
             List<String> ins = t.getInstrucciones();
+            if (ins.isEmpty()) {
+                continue;
+            }
             boolean soloEtiqueta = ins.size() == 1 && ins.get(0).endsWith(":");
             if (!soloEtiqueta) {
                 sb.append("    ; ").append(t.getCuadruplo()).append("\n");
@@ -343,7 +505,11 @@ public class GeneradorCodigoObjeto {
 
     /** Variables y temporales que hay que declarar en .DATA. */
     private void registrarVariables(Cuadruplo q, Set<String> variables) {
-        Tipo t = MetricasCosto.clasificar(q.getOperador());
+        String mn = q.getOperador() == null ? "" : q.getOperador().trim().toUpperCase();
+        if (DIRECTIVAS_DATOS.contains(mn) || mn.equals("END") || mn.equals("PROC") || mn.equals("ENDP")) {
+            return;
+        }
+        Tipo t = MetricasCosto.clasificar(mn);
         if (t == Tipo.ETIQUETA) {
             return;
         }
@@ -359,7 +525,7 @@ public class GeneradorCodigoObjeto {
             return;
         }
         String n = s.trim();
-        if (!esConstante(n) && !esRegistro(n) && !etiquetas.contains(n.toUpperCase())) {
+        if (!n.startsWith("[") && !esConstante(n) && !esRegistro(n) && !etiquetas.contains(n.toUpperCase())) {
             variables.add(n);
         }
     }
@@ -411,7 +577,7 @@ public class GeneradorCodigoObjeto {
     }
 
     private boolean esRegistro(String s) {
-        return s != null && s.trim().matches("(?i)[A-D][XHL]|SI|DI|BP|SP");
+        return s != null && s.trim().matches("(?i)[A-D][XHL]|SI|DI|BP|SP|CS|DS|ES|SS");
     }
 
     private boolean esConstante(String s) {
